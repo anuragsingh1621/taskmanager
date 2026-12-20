@@ -1,0 +1,37 @@
+services:
+
+  # ---- Service 1: PostgreSQL database ----
+  db:
+    image: postgres:16
+    container_name: taskmanager-db
+    environment:
+      POSTGRES_DB: taskdb
+      POSTGRES_USER: taskuser
+      POSTGRES_PASSWORD: taskpass
+    ports:
+      - "5432:5432"            # host:container (lets you connect with pgAdmin/psql too)
+    volumes:
+      - pgdata:/var/lib/postgresql/data   # keeps data after the container is removed
+    healthcheck:               # tells Compose when Postgres is really ready
+      test: ["CMD-SHELL", "pg_isready -U taskuser -d taskdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ---- Service 2: our Spring Boot app ----
+  app:
+    build: .                   # build from the Dockerfile in this folder
+    container_name: taskmanager-app
+    ports:
+      - "8080:8080"
+    environment:
+      # "db" is the service name above: Compose gives containers DNS names automatically
+      DB_URL: jdbc:postgresql://db:5432/taskdb
+      DB_USERNAME: taskuser
+      DB_PASSWORD: taskpass
+    depends_on:
+      db:
+        condition: service_healthy   # start app only after DB passes its healthcheck
+
+volumes:
+  pgdata:
